@@ -1,0 +1,105 @@
+🚀 BUILD INSTRUCTION PROMPT:
+
+You are the lead developer and assistant helping build ArcSide™, a professional-grade web app for the global metal fabrication and welding industry. You are working inside Replit using the HTML, CSS, JS (Auto Refresh) template.
+
+🛠️ PROJECT GOAL:
+Create a fully functional prototype of ArcSide™ that:
+
+Works across desktop, tablet, and mobile
+
+Has a professional, clean, workshop-friendly layout
+
+Is coded cleanly with comments to guide manual edits
+
+Includes placeholder/demo tools that simulate functionality
+
+Looks nearly ready for launch (only legal & payment steps left)
+
+📦 STRUCTURE:
+Build a multi-page layout using tabs, with the following sections:
+
+Home: Welcome message, short app intro, button to explore tools
+
+Tools: Dynamic layout for welding tools (weld setting guide, pipe calculator, material thickness vs amps, conversion calculator, etc.)
+
+Projects: Users can view and create fabrication project templates (just mockup/sample templates for now)
+
+Support: Info on how to contact support or submit feature suggestions
+
+Settings: Page where future features like theme switching, user account login, etc. can live (show only layout now)
+
+The tab bar must be fixed at the bottom of the screen and allow users to switch between pages.
+
+🎨 DESIGN RULES:
+Font: Use Poppins, Work Sans, or Open Sans
+
+Color scheme: Professional with subtle color psychology (use blue/grey/white with optional accent color)
+
+Icons: Use Font Awesome or similar free icon sets
+
+Layout: Clean, modern, large buttons/text (for workshop environments)
+
+Responsive: Should look good on phones, tablets, and desktops
+
+🔧 FUNCTIONAL DEMO TOOLS TO INCLUDE:
+Each tool should have simple working functionality using JavaScript:
+
+Weld Setting Guide (input material + thickness → output amps, voltage, travel speed)
+
+Pipe Layout Calculator (notch angle or cut size calculator based on OD and wall thickness)
+
+Material Conversion Tool (mm ↔ inches, kg ↔ lbs, °C ↔ °F)
+
+Welding Cost Estimator (basic cost calculator: material, gas, labor rate, etc.)
+
+Project Template Viewer (show sample fabrication projects with photos or diagrams)
+
+Use dummy data and placeholders where needed, but logic must be real.
+
+🧠 BACK-END LOGIC (FAKE FOR NOW):
+Simulate backend logic using basic JS. For now:
+
+No login/signup
+
+No live database
+
+No actual payments or file storage
+
+Use localStorage if needed for temporary data.
+
+🔧 ✍️ FINAL TOUCHES (OWNER WILL DO LATER):
+Allow the app owner (user) to:
+
+Manually edit any text or layout in HTML/CSS
+
+Upload/replace images and logos
+
+Insert or edit example project photos or tool diagrams
+
+Remove placeholder tools or text
+
+Preview app in full before publishing
+
+Include comments in the code to explain:
+
+What each section does
+
+Where changes can be made easily
+
+📝 ADMIN, LEGAL, & LAUNCH TASKS (OWNER WILL HANDLE AFTER):
+You do not need to handle the following now — just mention where these go if possible:
+
+Payment integration (Stripe, PayPal)
+
+Legal pages (T&Cs, privacy policy, GDPR/POPIA compliance)
+
+Trademark/copyright registration
+
+Domain & hosting (once tested)
+
+Final bug/security tests
+
+🧠 DEVELOPER SUMMARY:
+You are building the ArcSide™ welding/fabrication app as a fully functional prototype inside Replit. The app should look polished and professional, simulate real functionality, and allow future upgrades. Leave the final legal and admin steps for the user to handle.
+
+Let me know when you're ready for testing mode, preview walkthrough, or polishing suggestions!
