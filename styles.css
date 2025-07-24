@@ -1551,3 +1551,88 @@ textarea:focus {
 .support-card {
     will-change: transform;
 }
+/* Hamburger Button */
+.hamburger {
+  font-size: 2rem;
+  cursor: pointer;
+  padding: 10px;
+  position: absolute;
+  top: 10px;
+  left: 10px;
+  z-index: 1000;
+}
+
+/* Menu Container */
+.menu {
+  background-color: #001f3f; /* Sapphire Blue */
+  color: white;
+  position: absolute;
+  top: 50px;
+  left: 10px;
+  width: 200px;
+  border-radius: 10px;
+  box-shadow: 2px 2px 5px rgba(0,0,0,0.3);
+  padding: 10px;
+}
+
+/* Hide Menu by Default */
+.hidden {
+  display: none;
+}
+
+.menu ul {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+
+.menu li {
+  padding: 8px;
+  cursor: pointer;
+}
+
+.menu li:hover {
+  background-color: #0074D9;
+}
+/* 🔧 Hamburger button */
+.hamburger {
+  font-size: 28px;
+  cursor: pointer;
+  padding: 10px 20px;
+  user-select: none;
+}
+
+/* 🔧 Menu container */
+.menu {
+  background-color: #1e293b; /* Dark blue-gray */
+  color: white;
+  position: absolute;
+  top: 60px;
+  left: 0;
+  width: 100%;
+  z-index: 999;
+  padding: 10px 20px;
+  box-shadow: 0 4px 8px rgba(0,0,0,0.2);
+}
+
+/* 🔧 Menu hidden by default */
+.menu.hidden {
+  display: none;
+}
+
+/* 🔧 Menu items */
+.menu ul {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+
+.menu li {
+  padding: 10px 0;
+  border-bottom: 1px solid #475569; /* Lighter blue-gray */
+  cursor: pointer;
+}
+
+.menu li:hover {
+  background-color: #334155; /* Hover effect */
+}

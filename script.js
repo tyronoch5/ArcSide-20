@@ -883,3 +883,7 @@ console.log('ArcSide™ JavaScript loaded successfully');
 console.log('Available functions: switchTab(), calculateWeldSettings(), calculatePipeLayout(), calculateWeldingCost()');
 console.log('Debug function: debugTestCalculators()');
 console.log('Keyboard shortcuts: Alt+1-5 for tab navigation, Enter to calculate');
+// Check if Service Worker is supported for future PWA features
+if ('serviceWorker' in navigator) {
+    console.log('Service Worker support detected - PWA features coming soon!');
+}

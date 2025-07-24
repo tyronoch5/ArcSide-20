@@ -15,11 +15,23 @@
     <link rel="stylesheet" href="styles.css">
 </head>
 <body>
+
     <!-- Header -->
     <header class="header">
         <div class="container">
             <div class="logo">
-                <h1><i class="fas fa-tools"></i> ArcSide™</h1>
+                <!-- Hamburger Button -->
+                <div class="hamburger" onclick="toggleMenu()">
+                  ☰
+                </div>
+
+                <!-- Dynamic Menu -->
+                <nav id="dynamicMenu" class="menu hidden">
+                  <ul id="menuItems">
+                    <!-- JavaScript will inject menu items here based on the current page -->
+                  </ul>
+                </nav>
+<h1><i class="fas fa-tools"></i> ArcSide™</h1>
                 <span class="tagline">Professional Welding & Fabrication</span>
             </div>
         </div>
