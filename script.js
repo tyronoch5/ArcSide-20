@@ -217,6 +217,143 @@ function initializeEventListeners() {
             handleFeedbackSubmission();
         });
     }
+
+    // Initialize burger menu functionality
+    initializeBurgerMenu();
+    
+    // Initialize image preview for technical drawing
+    initializeImagePreview();
+    
+    // Add click handlers for AI buttons
+    setupAIButtonHandlers();
+
+    // Add keyboard shortcuts
+    document.addEventListener('keydown', function(e) {
+        // Alt + Number keys for tab navigation
+        if (e.altKey && e.code >= 'Digit1' && e.code <= 'Digit5') {
+            e.preventDefault();
+            const tabIndex = parseInt(e.code.slice(-1)) - 1;
+            const tabs = ['home', 'tools', 'projects', 'converters', 'settings'];
+            if (tabs[tabIndex]) {
+                switchTab(tabs[tabIndex]);
+            }
+        }
+        
+        // Enter key to calculate in active tool
+        if (e.key === 'Enter' && !e.shiftKey) {
+            const activeTab = currentTab;
+            if (activeTab === 'tools') {
+                // Try to find and click an active calculate button
+                const buttons = document.querySelectorAll('.tool-button');
+                const visibleButtons = Array.from(buttons).filter(btn => 
+                    btn.offsetParent !== null && 
+                    (btn.textContent.includes('Calculate') || btn.textContent.includes('Convert'))
+                );
+                if (visibleButtons.length > 0) {
+                    e.preventDefault();
+                    visibleButtons[0].click();
+                }
+            }
+        }
+    });
+}
+
+/**
+ * Initialize burger menu functionality
+ */
+function initializeBurgerMenu() {
+    const burgerIcon = document.getElementById('burgerIcon');
+    const burgerMenu = document.getElementById('burgerMenu');
+    const closeBurger = document.getElementById('closeBurger');
+    const overlay = document.getElementById('overlay');
+
+    if (burgerIcon && burgerMenu) {
+        burgerIcon.addEventListener('click', () => {
+            burgerMenu.classList.add('active');
+            overlay.classList.add('active');
+        });
+    }
+
+    if (closeBurger && burgerMenu) {
+        closeBurger.addEventListener('click', () => {
+            burgerMenu.classList.remove('active');
+            overlay.classList.remove('active');
+        });
+    }
+
+    if (overlay && burgerMenu) {
+        overlay.addEventListener('click', () => {
+            burgerMenu.classList.remove('active');
+            overlay.classList.remove('active');
+        });
+    }
+}
+
+/**
+ * Initialize image preview for technical drawing assistant
+ */
+function initializeImagePreview() {
+    const imageUpload = document.getElementById('imageUpload');
+    const previewContainer = document.getElementById('imagePreviewContainer');
+
+    if (imageUpload && previewContainer) {
+        imageUpload.addEventListener('change', function(e) {
+            const file = e.target.files[0];
+            if (file && file.type.startsWith('image/')) {
+                const reader = new FileReader();
+                reader.onload = function(e) {
+                    previewContainer.innerHTML = `
+                        <div class="image-preview-wrapper">
+                            <img src="${e.target.result}" alt="Reference Image" style="max-width: 200px; max-height: 150px; border-radius: 8px;">
+                            <p style="margin-top: 8px; font-size: 14px; color: var(--text-secondary);">Reference image loaded</p>
+                        </div>
+                    `;
+                };
+                reader.readAsDataURL(file);
+            }
+        });
+    }
+}
+
+/**
+ * Setup AI button click handlers
+ */
+function setupAIButtonHandlers() {
+    // Weld Defect Analyzer
+    const analyzeDefectBtn = document.getElementById('analyzeDefectButton');
+    if (analyzeDefectBtn) {
+        analyzeDefectBtn.addEventListener('click', analyzeWeldDefect);
+    }
+
+    // WPS Generator
+    const generateWPSBtn = document.getElementById('generateWPSButton');
+    if (generateWPSBtn) {
+        generateWPSBtn.addEventListener('click', generateWPSOutline);
+    }
+
+    // Material Compatibility
+    const checkCompatibilityBtn = document.getElementById('checkCompatibilityButton');
+    if (checkCompatibilityBtn) {
+        checkCompatibilityBtn.addEventListener('click', checkMaterialCompatibility);
+    }
+
+    // Technical Drawing
+    const generateDrawingBtn = document.getElementById('generateDrawingDescriptionButton');
+    if (generateDrawingBtn) {
+        generateDrawingBtn.addEventListener('click', generateDrawingSpecs);
+    }
+
+    // Welding Assistant
+    const askAssistantBtn = document.getElementById('askAssistantButton');
+    if (askAssistantBtn) {
+        askAssistantBtn.addEventListener('click', askWeldingAssistant);
+    }
+
+    // Terminology Helper
+    const explainTermBtn = document.getElementById('explainTermButton');
+    if (explainTermBtn) {
+        explainTermBtn.addEventListener('click', explainTerm);
+    }
 }
 
 // ==========================================
@@ -884,6 +1021,703 @@ console.log('ArcSide™ JavaScript loaded successfully');
 console.log('Available functions: switchTab(), calculateWeldSettings(), calculatePipeLayout(), calculateWeldingCost()');
 console.log('Debug function: debugTestCalculators()');
 console.log('Keyboard shortcuts: Alt+1-5 for tab navigation, Enter to calculate');
+// ==========================================
+// AI INTEGRATION FUNCTIONS
+// ==========================================
+
+/**
+ * OpenAI API integration for AI-powered features
+ */
+class ArcSideAI {
+    constructor() {
+        this.apiKey = null; // Will be set from environment variable
+        this.baseUrl = 'https://api.openai.com/v1/chat/completions';
+    }
+
+    async makeOpenAIRequest(prompt, systemMessage = '') {
+        try {
+            const response = await fetch('/api/openai', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json'
+                },
+                body: JSON.stringify({
+                    prompt: prompt,
+                    systemMessage: systemMessage
+                })
+            });
+
+            if (!response.ok) {
+                throw new Error(`HTTP error! status: ${response.status}`);
+            }
+
+            const data = await response.json();
+            return data.content;
+        } catch (error) {
+            console.error('OpenAI API Error:', error);
+            throw new Error('AI service temporarily unavailable. Please try again.');
+        }
+    }
+
+    async analyzeWeldDefect(defectDescription) {
+        const systemMessage = `You are an expert welding engineer specializing in defect analysis. Provide detailed, practical analysis of weld defects including:
+1. Defect identification and classification
+2. Most likely root causes (ranked by probability)
+3. Specific corrective actions and parameter adjustments
+4. Prevention strategies for future welds
+Keep responses professional and actionable for welders in the field.`;
+
+        const prompt = `Analyze this weld defect: "${defectDescription}"
+
+Please provide:
+1. What type of defect this likely is
+2. The 3 most probable causes (with percentages if possible)
+3. Specific steps to fix it
+4. Parameter adjustments needed
+5. How to prevent it in future welds`;
+
+        return await this.makeOpenAIRequest(prompt, systemMessage);
+    }
+
+    async generateWPS(method, material, jointType, thickness, position = 'Flat (1G)') {
+        const systemMessage = `You are a certified welding engineer creating Welding Procedure Specifications (WPS). Generate professional, code-compliant WPS outlines following AWS D1.1 standards where applicable.`;
+
+        const prompt = `Generate a detailed WPS outline for:
+- Welding Method: ${method}
+- Base Material: ${material}
+- Joint Type: ${jointType}
+- Thickness: ${thickness}
+- Position: ${position}
+
+Include:
+1. Essential variables (current, voltage, travel speed, etc.)
+2. Filler metal specifications
+3. Shielding gas requirements
+4. Preheat and interpass temperatures
+5. Post-weld heat treatment (if required)
+6. Inspection requirements
+7. Qualified ranges
+
+Format as a professional WPS document outline.`;
+
+        return await this.makeOpenAIRequest(prompt, systemMessage);
+    }
+
+    async checkMaterialCompatibility(material1, material2) {
+        const systemMessage = `You are a materials engineer specializing in welding compatibility. Analyze material combinations for weldability, considering metallurgy, thermal properties, and industry best practices.`;
+
+        const prompt = `Assess welding compatibility between "${material1}" and "${material2}".
+
+Provide:
+1. Compatibility rating (Excellent/Good/Fair/Poor/Not Recommended)
+2. Welding challenges and considerations
+3. Recommended welding processes
+4. Filler metal recommendations
+5. Special preparation requirements
+6. Common applications for this combination
+7. Potential issues and how to avoid them`;
+
+        return await this.makeOpenAIRequest(prompt, systemMessage);
+    }
+
+    async generateDrawingSpecs(description, hasImage = false) {
+        const systemMessage = `You are a technical drawing specialist and mechanical engineer. Create detailed technical specifications for fabrication drawings based on descriptions.`;
+
+        const prompt = `Create comprehensive technical drawing specifications for: "${description}"
+
+${hasImage ? 'Note: User has uploaded a reference image for additional context.' : ''}
+
+Provide:
+1. Detailed dimensional specifications
+2. Material specifications and grades
+3. Tolerances and fits
+4. Surface finish requirements  
+5. Welding symbols and joint specifications
+6. Assembly notes and sequence
+7. Quality control checkpoints
+8. Bill of materials
+
+Format as professional drawing notes suitable for shop floor use.`;
+
+        return await this.makeOpenAIRequest(prompt, systemMessage);
+    }
+
+    async getWeldingAssistance(question) {
+        const systemMessage = `You are an expert welding consultant with 30+ years of field experience. Provide practical, safety-focused advice for welders of all skill levels. Always emphasize safety first.`;
+
+        const prompt = `Welding question: "${question}"
+
+Provide expert guidance including:
+1. Direct answer to the question
+2. Safety considerations
+3. Best practices and techniques
+4. Common mistakes to avoid
+5. Equipment recommendations if relevant
+6. Follow-up suggestions`;
+
+        return await this.makeOpenAIRequest(prompt, systemMessage);
+    }
+
+    async explainWeldingTerm(term) {
+        const systemMessage = `You are a welding terminology expert and educator. Explain welding terms clearly for both beginners and experienced welders.`;
+
+        const prompt = `Explain the welding term: "${term}"
+
+Provide:
+1. Clear, concise definition
+2. Context and usage in welding
+3. Related terms and concepts
+4. Practical examples
+5. Common misconceptions (if any)
+6. Industry standards or codes that reference this term`;
+
+        return await this.makeOpenAIRequest(prompt, systemMessage);
+    }
+}
+
+// Initialize AI service
+const arcSideAI = new ArcSideAI();
+
+// ==========================================
+// AI FEATURE IMPLEMENTATIONS
+// ==========================================
+
+/**
+ * Handle weld defect analysis
+ */
+async function analyzeWeldDefect() {
+    const description = document.getElementById('defectDescription').value.trim();
+    const button = document.getElementById('analyzeDefectButton');
+    const resultsDiv = document.getElementById('defectAnalysisResults');
+
+    if (!description) {
+        resultsDiv.innerHTML = '<p style="color: var(--error-red);"><strong>Error:</strong> Please describe the weld defect.</p>';
+        return;
+    }
+
+    // Show loading state
+    button.disabled = true;
+    button.textContent = 'Analyzing...';
+    resultsDiv.innerHTML = '<div class="loading-state"><i class="fas fa-spinner fa-spin"></i> AI is analyzing your defect description...</div>';
+
+    try {
+        const analysis = await arcSideAI.analyzeWeldDefect(description);
+        
+        resultsDiv.innerHTML = `
+            <div class="ai-result-header">
+                <h4><i class="fas fa-brain"></i> AI Defect Analysis</h4>
+            </div>
+            <div class="ai-analysis-content">
+                ${analysis.replace(/\n/g, '<br>')}
+            </div>
+            <div class="ai-disclaimer">
+                <p><strong>Note:</strong> This AI analysis is for guidance only. Always consult with certified welding engineers for critical applications.</p>
+            </div>
+        `;
+    } catch (error) {
+        resultsDiv.innerHTML = `<p style="color: var(--error-red);"><strong>Error:</strong> ${error.message}</p>`;
+    } finally {
+        button.disabled = false;
+        button.textContent = 'Analyze Defect';
+    }
+}
+
+/**
+ * Generate WPS outline
+ */
+async function generateWPSOutline() {
+    const method = document.getElementById('wpsMethod').value;
+    const material = document.getElementById('wpsMaterial').value;
+    const jointType = document.getElementById('wpsJointType').value;
+    const thickness = document.getElementById('wpsThickness').value;
+    const position = document.getElementById('wpsPosition').value || 'Flat (1G)';
+    
+    const button = document.getElementById('generateWPSButton');
+    const resultsDiv = document.getElementById('wpsResults');
+
+    if (!method || !material || !jointType || !thickness) {
+        resultsDiv.innerHTML = '<p style="color: var(--error-red);"><strong>Error:</strong> Please fill in all required fields.</p>';
+        return;
+    }
+
+    // Show loading state
+    button.disabled = true;
+    button.textContent = 'Generating WPS...';
+    resultsDiv.innerHTML = '<div class="loading-state"><i class="fas fa-spinner fa-spin"></i> AI is generating your WPS outline...</div>';
+
+    try {
+        const wpsOutline = await arcSideAI.generateWPS(method, material, jointType, thickness, position);
+        
+        resultsDiv.innerHTML = `
+            <div class="ai-result-header">
+                <h4><i class="fas fa-file-alt"></i> Generated WPS Outline</h4>
+            </div>
+            <div class="wps-content">
+                ${wpsOutline.replace(/\n/g, '<br>')}
+            </div>
+            <div class="ai-disclaimer">
+                <p><strong>Important:</strong> This is a basic outline. Professional WPS must be qualified through proper testing and certified by qualified personnel per applicable codes.</p>
+            </div>
+        `;
+    } catch (error) {
+        resultsDiv.innerHTML = `<p style="color: var(--error-red);"><strong>Error:</strong> ${error.message}</p>`;
+    } finally {
+        button.disabled = false;
+        button.textContent = 'Generate WPS Outline';
+    }
+}
+
+/**
+ * Check material compatibility
+ */
+async function checkMaterialCompatibility() {
+    const material1 = document.getElementById('material1').value.trim();
+    const material2 = document.getElementById('material2').value.trim();
+    const button = document.getElementById('checkCompatibilityButton');
+    const resultsDiv = document.getElementById('compatibilityResults');
+
+    if (!material1 || !material2) {
+        resultsDiv.innerHTML = '<p style="color: var(--error-red);"><strong>Error:</strong> Please enter both materials.</p>';
+        return;
+    }
+
+    // Show loading state
+    button.disabled = true;
+    button.textContent = 'Checking Compatibility...';
+    resultsDiv.innerHTML = '<div class="loading-state"><i class="fas fa-spinner fa-spin"></i> AI is analyzing material compatibility...</div>';
+
+    try {
+        const compatibility = await arcSideAI.checkMaterialCompatibility(material1, material2);
+        
+        resultsDiv.innerHTML = `
+            <div class="ai-result-header">
+                <h4><i class="fas fa-check-circle"></i> Material Compatibility Analysis</h4>
+            </div>
+            <div class="compatibility-content">
+                ${compatibility.replace(/\n/g, '<br>')}
+            </div>
+            <div class="ai-disclaimer">
+                <p><strong>Note:</strong> Always verify material properties and conduct test welds before production welding.</p>
+            </div>
+        `;
+    } catch (error) {
+        resultsDiv.innerHTML = `<p style="color: var(--error-red);"><strong>Error:</strong> ${error.message}</p>`;
+    } finally {
+        button.disabled = false;
+        button.textContent = 'Check Compatibility';
+    }
+}
+
+/**
+ * Generate technical drawing specifications
+ */
+async function generateDrawingSpecs() {
+    const description = document.getElementById('drawingDescription').value.trim();
+    const imageUpload = document.getElementById('imageUpload');
+    const hasImage = imageUpload.files.length > 0;
+    
+    const button = document.getElementById('generateDrawingDescriptionButton');
+    const resultsDiv = document.getElementById('drawingResults');
+
+    if (!description) {
+        resultsDiv.innerHTML = '<p style="color: var(--error-red);"><strong>Error:</strong> Please describe your drawing requirements.</p>';
+        return;
+    }
+
+    // Show loading state
+    button.disabled = true;
+    button.textContent = 'Generating Specifications...';
+    resultsDiv.innerHTML = '<div class="loading-state"><i class="fas fa-spinner fa-spin"></i> AI is creating technical specifications...</div>';
+
+    try {
+        const specs = await arcSideAI.generateDrawingSpecs(description, hasImage);
+        
+        resultsDiv.innerHTML = `
+            <div class="ai-result-header">
+                <h4><i class="fas fa-pencil-ruler"></i> Technical Drawing Specifications</h4>
+            </div>
+            <div class="drawing-specs-content">
+                ${specs.replace(/\n/g, '<br>')}
+            </div>
+            <div class="ai-disclaimer">
+                <p><strong>Note:</strong> Review all specifications with qualified engineers before manufacturing. Verify dimensions and tolerances for your specific application.</p>
+            </div>
+        `;
+    } catch (error) {
+        resultsDiv.innerHTML = `<p style="color: var(--error-red);"><strong>Error:</strong> ${error.message}</p>`;
+    } finally {
+        button.disabled = false;
+        button.textContent = 'Generate Drawing Description';
+    }
+}
+
+/**
+ * Handle welding assistance questions
+ */
+async function askWeldingAssistant() {
+    const question = document.getElementById('weldingQuestion').value.trim();
+    const button = document.getElementById('askAssistantButton');
+    const resultsDiv = document.getElementById('assistantResults');
+
+    if (!question) {
+        resultsDiv.innerHTML = '<p style="color: var(--error-red);"><strong>Error:</strong> Please ask a welding question.</p>';
+        return;
+    }
+
+    // Show loading state
+    button.disabled = true;
+    button.textContent = 'Getting Expert Advice...';
+    resultsDiv.innerHTML = '<div class="loading-state"><i class="fas fa-spinner fa-spin"></i> Expert welder is considering your question...</div>';
+
+    try {
+        const advice = await arcSideAI.getWeldingAssistance(question);
+        
+        resultsDiv.innerHTML = `
+            <div class="ai-result-header">
+                <h4><i class="fas fa-user-tie"></i> Expert Welding Advice</h4>
+            </div>
+            <div class="assistance-content">
+                ${advice.replace(/\n/g, '<br>')}
+            </div>
+            <div class="ai-disclaimer">
+                <p><strong>Safety First:</strong> Always follow proper safety procedures and consult your supervisor for critical decisions.</p>
+            </div>
+        `;
+    } catch (error) {
+        resultsDiv.innerHTML = `<p style="color: var(--error-red);"><strong>Error:</strong> ${error.message}</p>`;
+    } finally {
+        button.disabled = false;
+        button.textContent = 'Ask Expert';
+    }
+}
+
+/**
+ * Explain welding terminology
+ */
+async function explainTerm() {
+    const term = document.getElementById('terminologyInput').value.trim();
+    const button = document.getElementById('explainTermButton');
+    const resultsDiv = document.getElementById('terminologyResults');
+
+    if (!term) {
+        resultsDiv.innerHTML = '<p style="color: var(--error-red);"><strong>Error:</strong> Please enter a welding term.</p>';
+        return;
+    }
+
+    // Show loading state
+    button.disabled = true;
+    button.textContent = 'Looking up term...';
+    resultsDiv.innerHTML = '<div class="loading-state"><i class="fas fa-spinner fa-spin"></i> Consulting welding terminology database...</div>';
+
+    try {
+        const explanation = await arcSideAI.explainWeldingTerm(term);
+        
+        resultsDiv.innerHTML = `
+            <div class="ai-result-header">
+                <h4><i class="fas fa-book-open"></i> Welding Term: "${term}"</h4>
+            </div>
+            <div class="terminology-content">
+                ${explanation.replace(/\n/g, '<br>')}
+            </div>
+        `;
+    } catch (error) {
+        resultsDiv.innerHTML = `<p style="color: var(--error-red);"><strong>Error:</strong> ${error.message}</p>`;
+    } finally {
+        button.disabled = false;
+        button.textContent = 'Explain Term';
+    }
+}
+
+// ==========================================
+// NAVIGATION AND UI FIXES
+// ==========================================
+
+/**
+ * Fixed navigation system with proper sub-page handling
+ */
+function switchTab(tabName) {
+    console.log(`Switching to tab: ${tabName}`);
+    
+    // Hide all main pages
+    const pages = document.querySelectorAll('.page');
+    pages.forEach(page => {
+        page.classList.remove('active');
+    });
+
+    // Show selected page
+    const targetPage = document.getElementById(tabName);
+    if (targetPage) {
+        targetPage.classList.add('active');
+        currentTab = tabName;
+    }
+
+    // Update navigation button states
+    const navButtons = document.querySelectorAll('.nav-button');
+    navButtons.forEach(btn => {
+        btn.classList.remove('active');
+        if (btn.dataset.tab === tabName) {
+            btn.classList.add('active');
+        }
+    });
+
+    // Show default landing page for tabs that have sub-pages
+    const landingPages = {
+        'tools': 'toolsLanding',
+        'projects': 'projectsLanding', 
+        'converters': 'unitsLanding',
+        'settings': 'settingsLanding'
+    };
+
+    if (landingPages[tabName]) {
+        showSubPage(tabName, landingPages[tabName]);
+    }
+}
+
+/**
+ * Fixed sub-page navigation
+ */
+function showSubPage(parentTab, subPageId) {
+    console.log(`Showing sub-page: ${subPageId} in ${parentTab}`);
+    
+    // Hide all sub-pages in the parent tab
+    const parentPage = document.getElementById(parentTab);
+    if (!parentPage) return;
+
+    const subPages = parentPage.querySelectorAll('.sub-page');
+    subPages.forEach(subPage => {
+        subPage.classList.remove('active');
+    });
+
+    // Show the target sub-page
+    const targetSubPage = document.getElementById(subPageId);
+    if (targetSubPage) {
+        targetSubPage.classList.add('active');
+    }
+
+    // Update page title if needed
+    const pageTitle = parentPage.querySelector('h2');
+    if (pageTitle && subPageId !== parentTab + 'Landing') {
+        const subPageTitle = targetSubPage?.querySelector('h3')?.textContent;
+        if (subPageTitle) {
+            pageTitle.textContent = subPageTitle;
+        }
+    }
+}
+
+// ==========================================
+// PROJECT MANAGEMENT FUNCTIONS
+// ==========================================
+
+/**
+ * Create a new project
+ */
+function createNewProject() {
+    const projectName = document.getElementById('newProjectName').value.trim();
+    const projectDescription = document.getElementById('projectDescription').value.trim();
+    const projectMaterial = document.getElementById('projectMaterial').value.trim();
+    const projectProcess = document.getElementById('projectProcess').value.trim();
+    const statusDiv = document.getElementById('newProjectStatus');
+    
+    if (!projectName) {
+        statusDiv.innerHTML = '<p style="color: var(--error-red);">Project name is required.</p>';
+        return;
+    }
+    
+    // Create project object
+    const project = {
+        id: Date.now(),
+        name: projectName,
+        description: projectDescription || 'No description provided',
+        material: projectMaterial || 'Not specified',
+        process: projectProcess || 'Not specified',
+        created: new Date().toLocaleDateString(),
+        status: 'Planning'
+    };
+    
+    // Save to localStorage
+    try {
+        const existingProjects = JSON.parse(localStorage.getItem('arcside_projects') || '[]');
+        existingProjects.push(project);
+        localStorage.setItem('arcside_projects', JSON.stringify(existingProjects));
+        
+        statusDiv.innerHTML = '<p style="color: var(--success-green);">Project created successfully!</p>';
+        
+        // Clear form
+        document.getElementById('newProjectName').value = '';
+        document.getElementById('projectDescription').value = '';
+        document.getElementById('projectMaterial').value = '';
+        document.getElementById('projectProcess').value = '';
+        
+        // Update project list
+        loadUserProjects();
+        
+        // Hide success message after 3 seconds
+        setTimeout(() => {
+            statusDiv.innerHTML = '';
+        }, 3000);
+        
+    } catch (error) {
+        statusDiv.innerHTML = '<p style="color: var(--error-red);">Error saving project. Please try again.</p>';
+    }
+}
+
+/**
+ * Load and display user projects
+ */
+function loadUserProjects() {
+    const projectsList = document.getElementById('userProjectsList');
+    if (!projectsList) return;
+    
+    try {
+        const projects = JSON.parse(localStorage.getItem('arcside_projects') || '[]');
+        
+        if (projects.length === 0) {
+            projectsList.innerHTML = '<p class="info-message">No saved projects yet. Create one!</p>';
+            return;
+        }
+        
+        let projectsHTML = '';
+        projects.forEach(project => {
+            projectsHTML += `
+                <div class="project-card user-project" data-project-id="${project.id}">
+                    <div class="project-header">
+                        <i class="fas fa-project-diagram"></i>
+                        <h3>${project.name}</h3>
+                    </div>
+                    <div class="project-details">
+                        <p><strong>Material:</strong> ${project.material}</p>
+                        <p><strong>Process:</strong> ${project.process}</p>
+                        <p><strong>Status:</strong> ${project.status}</p>
+                        <p><strong>Created:</strong> ${project.created}</p>
+                    </div>
+                    <div class="project-description">
+                        <p>${project.description}</p>
+                    </div>
+                    <div class="project-actions">
+                        <button class="tool-button" onclick="editProject(${project.id})">Edit</button>
+                        <button class="tool-button" style="background-color: var(--error-red);" onclick="deleteProject(${project.id})">Delete</button>
+                    </div>
+                </div>
+            `;
+        });
+        
+        projectsList.innerHTML = projectsHTML;
+        
+    } catch (error) {
+        projectsList.innerHTML = '<p class="info-message">Error loading projects.</p>';
+    }
+}
+
+/**
+ * Edit a project
+ */
+function editProject(projectId) {
+    alert(`Edit functionality for project ${projectId} will be available in the next update.`);
+}
+
+/**
+ * Delete a project
+ */
+function deleteProject(projectId) {
+    if (!confirm('Are you sure you want to delete this project?')) return;
+    
+    try {
+        const projects = JSON.parse(localStorage.getItem('arcside_projects') || '[]');
+        const updatedProjects = projects.filter(p => p.id !== projectId);
+        localStorage.setItem('arcside_projects', JSON.stringify(updatedProjects));
+        
+        // Reload project list
+        loadUserProjects();
+        
+    } catch (error) {
+        alert('Error deleting project.');
+    }
+}
+
+/**
+ * Handle user logout
+ */
+function handleLogout() {
+    if (confirm('Are you sure you want to logout? Any unsaved work will be lost.')) {
+        // Clear local storage
+        localStorage.clear();
+        
+        // Reset application state
+        appSettings = {
+            theme: 'light',
+            fontSize: 'medium',
+            units: 'metric',
+            precision: 2,
+            notifications: {
+                email: true,
+                push: false,
+                updates: true
+            }
+        };
+        
+        // Apply default settings
+        applySettings();
+        
+        // Switch to home page
+        switchTab('home');
+        
+        alert('You have been logged out successfully.');
+    }
+}
+
+/**
+ * Handle file printing
+ */
+function handlePrintFiles() {
+    const fileList = document.getElementById('fileList');
+    if (fileList.textContent.includes('No files')) {
+        alert('No files to print.');
+        return;
+    }
+    
+    // Simulate printing
+    alert('Printing functionality will be available in the next update.');
+}
+
+/**
+ * Handle file export
+ */
+function handleExportFiles() {
+    const fileList = document.getElementById('fileList');
+    if (fileList.textContent.includes('No files')) {
+        alert('No files to export.');
+        return;
+    }
+    
+    // Simulate export
+    alert('Export functionality will be available in the next update.');
+}
+
+/**
+ * Handle storage clearing
+ */
+function handleClearStorage() {
+    if (confirm('Are you sure you want to clear all storage? This action cannot be undone.')) {
+        localStorage.clear();
+        
+        // Update file list
+        const fileList = document.getElementById('fileList');
+        if (fileList) {
+            fileList.innerHTML = '<p class="info-message">No files in storage. Saved projects will appear here.</p>';
+        }
+        
+        alert('Storage cleared successfully.');
+    }
+}
+
+// Initialize projects when page loads
+document.addEventListener('DOMContentLoaded', function() {
+    // Load user projects when switching to projects tab
+    setTimeout(() => {
+        loadUserProjects();
+    }, 1000);
+});
+
 // Check if Service Worker is supported for future PWA features
 if ('serviceWorker' in navigator) {
     console.log('Service Worker support detected - PWA features coming soon!');

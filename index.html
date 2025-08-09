@@ -331,8 +331,17 @@
                                         <option value="25mm">25mm</option>
                                     </select>
                                 </div>
-                                <button class="tool-button ai-button-indigo" id="generateWPSOutlineButton">Generate WPS Outline</button>
-                                <div id="wpsOutlineResults" class="results"></div>
+                                <div class="input-group">
+                                    <label for="wpsPosition">Weld Position (optional):</label>
+                                    <select id="wpsPosition">
+                                        <option value="Flat (1G)">Flat (1G)</option>
+                                        <option value="Horizontal (2G)">Horizontal (2G)</option>
+                                        <option value="Vertical (3G)">Vertical (3G)</option>
+                                        <option value="Overhead (4G)">Overhead (4G)</option>
+                                    </select>
+                                </div>
+                                <button class="tool-button ai-button-indigo" id="generateWPSButton">Generate WPS Outline</button>
+                                <div id="wpsResults" class="results"></div>
                             </div>
                         </div>
                     </div>
@@ -350,11 +359,11 @@
                             <div class="tool-content">
                                 <p class="tool-description">Describe your welding problem and get AI-powered troubleshooting advice.</p>
                                 <div class="input-group">
-                                    <label for="weldProblemInput">Describe your welding problem:</label>
-                                    <textarea id="weldProblemInput" rows="6" placeholder="e.g., 'My MIG welds have too much spatter' or 'I'm getting porosity in my TIG welds. What could be the causes and solutions?'"></textarea>
+                                    <label for="weldingQuestion">Describe your welding problem:</label>
+                                    <textarea id="weldingQuestion" rows="6" placeholder="e.g., 'My MIG welds have too much spatter' or 'I'm getting porosity in my TIG welds. What could be the causes and solutions?'"></textarea>
                                 </div>
-                                <button class="tool-button ai-button-purple" id="generateWeldAssistantResponseButton">Get Advice</button>
-                                <div id="weldAssistantResults" class="results"></div>
+                                <button class="tool-button ai-button-purple" id="askAssistantButton">Get Expert Advice</button>
+                                <div id="assistantResults" class="results"></div>
                             </div>
                         </div>
 
@@ -369,7 +378,7 @@
                                     <label for="terminologyInput">Enter a welding term:</label>
                                     <input type="text" id="terminologyInput" placeholder="e.g., 'Heat Affected Zone' or 'Duty Cycle'">
                                 </div>
-                                <button class="tool-button ai-button-green" id="explainTerminologyButton">Explain Term</button>
+                                <button class="tool-button ai-button-green" id="explainTermButton">Explain Term</button>
                                 <div id="terminologyResults" class="results"></div>
                             </div>
                         </div>
