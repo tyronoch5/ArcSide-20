@@ -18,14 +18,12 @@ args = "ArcSide Server"
 [[workflows.workflow]]
 name = "ArcSide Server"
 author = "agent"
+mode = "sequential"
 
 [[workflows.workflow.tasks]]
 task = "shell.exec"
 args = "python3 server.py"
 waitForPort = 5000
-
-[workflows.workflow.metadata]
-outputType = "webview"
 
 [[ports]]
 localPort = 5000
