@@ -1,3 +1,4 @@
+
 #!/usr/bin/env python3
 """
 ArcSide™ API Server
@@ -9,10 +10,17 @@ import json
 import sys
 from http.server import HTTPServer, SimpleHTTPRequestHandler
 from urllib.parse import urlparse
-from openai import OpenAI
+import mimetypes
 
-# Initialize OpenAI client with API key from environment
-client = OpenAI(api_key=os.getenv('OPENAI_API_KEY'))
+# Try to import OpenAI, but make it optional
+try:
+    from openai import OpenAI
+    OPENAI_AVAILABLE = True
+    client = OpenAI(api_key=os.getenv('OPENAI_API_KEY')) if os.getenv('OPENAI_API_KEY') else None
+except ImportError:
+    OPENAI_AVAILABLE = False
+    client = None
+    print("Warning: OpenAI package not available. AI features will be disabled.")
 
 class ArcSideAPIHandler(SimpleHTTPRequestHandler):
     def __init__(self, *args, **kwargs):
@@ -37,23 +45,64 @@ class ArcSideAPIHandler(SimpleHTTPRequestHandler):
     
     def do_GET(self):
         """Handle GET requests - serve static files"""
-        # Add CORS headers for all responses
-        if hasattr(super(), 'do_GET'):
-            # Call parent's do_GET but intercept headers
-            old_send_header = self.send_header
-            def send_header_with_cors(header, value):
-                old_send_header(header, value)
-                if header.lower() == 'content-type':
-                    old_send_header('Access-Control-Allow-Origin', '*')
-            self.send_header = send_header
-            super().do_GET()
-            return
+        try:
+            # Add CORS headers for all responses
+            parsed_path = urlparse(self.path)
+            file_path = parsed_path.path
             
-        super().do_GET()
+            # Default to index.html for root path
+            if file_path == '/':
+                file_path = '/index.html'
+            
+            # Remove leading slash and serve from current directory
+            local_path = file_path.lstrip('/')
+            
+            # Security check - prevent directory traversal
+            if '..' in local_path or local_path.startswith('/'):
+                self.send_error(403, "Forbidden")
+                return
+            
+            try:
+                with open(local_path, 'rb') as f:
+                    content = f.read()
+                
+                # Determine content type
+                content_type, _ = mimetypes.guess_type(local_path)
+                if content_type is None:
+                    content_type = 'text/plain'
+                
+                self.send_response(200)
+                self.send_header('Content-Type', content_type)
+                self.send_header('Access-Control-Allow-Origin', '*')
+                self.end_headers()
+                self.wfile.write(content)
+                
+            except FileNotFoundError:
+                self.send_error(404, "File not found")
+            except Exception as e:
+                print(f"Error serving file {local_path}: {e}")
+                self.send_error(500, "Internal server error")
+                
+        except Exception as e:
+            print(f"Error in do_GET: {e}")
+            self.send_error(500, "Internal server error")
     
     def handle_openai_request(self):
         """Handle OpenAI API requests"""
         try:
+            # Check if OpenAI is available
+            if not OPENAI_AVAILABLE or not client:
+                self.send_response(200)
+                self.send_header('Content-Type', 'application/json')
+                self.send_header('Access-Control-Allow-Origin', '*')
+                self.end_headers()
+                
+                error_response = {
+                    "content": "AI features are currently unavailable. Please configure your OpenAI API key or check your internet connection."
+                }
+                self.wfile.write(json.dumps(error_response).encode('utf-8'))
+                return
+            
             # Read request body
             content_length = int(self.headers.get('Content-Length', 0))
             post_data = self.rfile.read(content_length)
@@ -72,15 +121,10 @@ class ArcSideAPIHandler(SimpleHTTPRequestHandler):
                 self.send_error(400, "Prompt is required")
                 return
             
-            # Check if OpenAI API key is available
-            if not client.api_key:
-                self.send_error(500, "OpenAI API key not configured")
-                return
-            
             # Make request to OpenAI
             try:
                 response = client.chat.completions.create(
-                    model="gpt-4o",  # the newest OpenAI model is "gpt-4o" which was released May 13, 2024. do not change this unless explicitly requested by the user
+                    model="gpt-4",
                     messages=[
                         {"role": "system", "content": system_message or "You are a helpful welding and fabrication expert assistant."},
                         {"role": "user", "content": prompt}
@@ -102,7 +146,17 @@ class ArcSideAPIHandler(SimpleHTTPRequestHandler):
                 
             except Exception as e:
                 print(f"OpenAI API Error: {e}", file=sys.stderr)
-                self.send_error(500, f"OpenAI API Error: {str(e)}")
+                
+                # Send a fallback response instead of error
+                self.send_response(200)
+                self.send_header('Content-Type', 'application/json')
+                self.send_header('Access-Control-Allow-Origin', '*')
+                self.end_headers()
+                
+                fallback_response = {
+                    "content": f"AI service temporarily unavailable. Error: {str(e)}"
+                }
+                self.wfile.write(json.dumps(fallback_response).encode('utf-8'))
                 
         except Exception as e:
             print(f"Request handling error: {e}", file=sys.stderr)
@@ -114,8 +168,9 @@ def run_server():
     server_address = ('0.0.0.0', port)
     
     httpd = HTTPServer(server_address, ArcSideAPIHandler)
-    print(f"ArcSide™ API Server running on port {port}")
+    print(f"ArcSide™ API Server running on http://0.0.0.0:{port}")
     print("Serving static files and AI-powered API endpoints")
+    print("Press Ctrl+C to stop the server")
     
     try:
         httpd.serve_forever()

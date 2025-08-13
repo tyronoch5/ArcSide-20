@@ -1,10 +1,8 @@
+
 /**
  * ==========================================
  * ArcSide™ - Professional Welding & Fabrication App
  * JavaScript Functionality
- * * This file contains all the interactive functionality for the ArcSide™ app
- * including tab navigation, welding calculators, and utility functions,
- * now enhanced with AI-powered tools via Gemini API and a new Burger Menu navigation.
  * ==========================================
  */
 
@@ -15,21 +13,21 @@
 // Welding constants for calculations
 const WELDING_CONSTANTS = {
     steel: {
-        amperage: 25, // Amps per mm of thickness
-        voltage: 0.5, // Voltage per mm of thickness (base + calculation)
-        baseVoltage: 18, // Base voltage
-        travelSpeed: 2.5, // mm/min per amp
-        penetration: 0.8 // Penetration factor
+        amperage: 25,
+        voltage: 0.5,
+        baseVoltage: 18,
+        travelSpeed: 2.5,
+        penetration: 0.8
     },
     aluminum: {
-        amperage: 35, // Amps per mm of thickness
+        amperage: 35,
         voltage: 0.3,
         baseVoltage: 15,
         travelSpeed: 3.0,
         penetration: 0.6
     },
     stainless: {
-        amperage: 20, // Amps per mm of thickness
+        amperage: 20,
         voltage: 0.4,
         baseVoltage: 16,
         travelSpeed: 2.0,
@@ -37,18 +35,15 @@ const WELDING_CONSTANTS = {
     }
 };
 
-// Current active tab (main page)
 let currentTab = 'home';
-// Current active sub-page within the main tab
 let currentSubPage = {
-    home: null, // Home doesn't have sub-pages in this context
+    home: null,
     tools: 'toolsLanding',
     projects: 'projectsLanding',
     converters: 'unitsLanding',
     settings: 'settingsLanding'
 };
 
-// Settings from localStorage
 let appSettings = {
     theme: 'light',
     fontSize: 'medium',
@@ -61,10 +56,9 @@ let appSettings = {
     }
 };
 
-let userSavedProjects = []; // Array to store user-created projects
-let uploadedBase64Image = null; // To store the base64 image data for Technical Drawing Assistant
+let userSavedProjects = [];
+let uploadedBase64Image = null;
 
-// Burger Menu Configuration (dynamically populated)
 const burgerMenuConfig = {
     home: [
         { text: 'Home', action: "switchTab('home')" },
@@ -104,70 +98,35 @@ const burgerMenuConfig = {
     ]
 };
 
-
 // ==========================================
-// GEMINI API INTEGRATION
+// API INTEGRATION
 // ==========================================
 
 /**
- * Centralized function to call the Gemini API.
- * @param {string} prompt - The text prompt for the AI.
- * @param {string|null} imageData - Base64 encoded image data (e.g., "data:image/png;base64,...").
- * @returns {Promise<string>} - The AI generated response.
+ * Call the local OpenAI API
  */
-async function callGeminiAPI(prompt, imageData = null) {
+async function callOpenAIAPI(prompt, systemMessage = '') {
     try {
-        let contents = [{ role: "user", parts: [{ text: prompt }] }];
-        if (imageData) {
-            contents[0].parts.push({
-                inlineData: {
-                    mimeType: imageData.substring(imageData.indexOf(':') + 1, imageData.indexOf(';')),
-                    data: imageData.split(',')[1]
-                }
-            });
-        }
-
-        const payload = { contents: contents };
-        // IMPORTANT: Replace with your actual Gemini API key or ensure your environment injects it.
-        const apiKey = ""; // Canvas will provide this at runtime if empty.
-        const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key=${apiKey}`;
-
-        const response = await fetch(apiUrl, {
+        const response = await fetch('/api/openai', {
             method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify(payload)
+            headers: {
+                'Content-Type': 'application/json',
+            },
+            body: JSON.stringify({
+                prompt: prompt,
+                systemMessage: systemMessage || "You are a helpful welding and fabrication expert assistant."
+            })
         });
 
         if (!response.ok) {
-            const errorText = await response.text();
-            console.error(`Gemini API Error: HTTP Status ${response.status}`, errorText);
-            let errorMessage = `API request failed: ${response.statusText || 'Unknown Error'}.`;
-            if (response.status === 401) {
-                errorMessage += " This usually means your API key is invalid or unauthorized. Please check your API key.";
-            } else {
-                errorMessage += ` Response: ${errorText}`;
-            }
-            throw new Error(errorMessage);
+            throw new Error(`API request failed: ${response.statusText}`);
         }
 
-        let result;
-        try {
-            result = await response.json();
-        } catch (jsonError) {
-            const rawText = await response.text();
-            console.error("Error parsing JSON response from Gemini API:", jsonError, "Raw response:", rawText);
-            throw new Error(`Invalid JSON response from API. Raw: ${rawText.substring(0, 200)}...`);
-        }
-
-        if (result.candidates && result.candidates.length > 0 &&
-            result.candidates[0].content && result.candidates[0].content.parts &&
-            result.candidates[0].content.parts.length > 0) {
-            return result.candidates[0].content.parts[0].text;
-        }
-        return "Could not get a response. Please try again.";
+        const data = await response.json();
+        return data.content || 'No response generated';
     } catch (error) {
-        console.error("Error calling Gemini API:", error);
-        return `An error occurred: ${error.message}. Please check your internet connection or API key/quota.`;
+        console.error('Error calling OpenAI API:', error);
+        return `AI service temporarily unavailable. Error: ${error.message}`;
     }
 }
 
@@ -175,11 +134,6 @@ async function callGeminiAPI(prompt, imageData = null) {
 // UTILITY FUNCTIONS
 // ==========================================
 
-/**
- * Function to copy text to clipboard.
- * @param {string} text - The text to copy.
- * @param {string} targetElementId - The ID of the element where the success message should appear.
- */
 function copyToClipboard(text, targetElementId) {
     if (!text) return;
     navigator.clipboard.writeText(text).then(() => {
@@ -195,35 +149,22 @@ function copyToClipboard(text, targetElementId) {
         }
     }).catch(err => {
         console.error('Failed to copy text: ', err);
-        alert('Failed to copy text.'); // Fallback alert
+        alert('Failed to copy text.');
     });
 }
 
-/**
- * Displays a loading state in the target results div.
- * @param {string} resultsDivId - The ID of the div to display loading message in.
- * @param {boolean} isLoading - True to show loading, false to hide.
- * @param {string} loadingText - Text to display during loading.
- */
 function setLoadingState(resultsDivId, isLoading, loadingText = 'Loading...') {
     const resultsDiv = document.getElementById(resultsDivId);
     if (resultsDiv) {
         if (isLoading) {
             resultsDiv.innerHTML = `<p class="loading-message"><i class="fas fa-spinner fa-spin"></i> ${loadingText}</p>`;
-            resultsDiv.style.display = 'block'; // Ensure it's visible
+            resultsDiv.style.display = 'block';
         } else {
-            // Clear loading message, actual content will be set by the tool function
             resultsDiv.querySelector('.loading-message')?.remove();
         }
     }
 }
 
-/**
- * Clears the results and optionally shows an error message.
- * @param {string} resultsDivId - The ID of the div to clear.
- * @param {string} [message] - Optional message to display (error, info, etc.).
- * @param {string} [type='error'] - Type of message ('error', 'info', 'warning', 'success').
- */
 function clearResults(resultsDivId, message = '', type = 'error') {
     const resultsDiv = document.getElementById(resultsDivId);
     if (resultsDiv) {
@@ -241,56 +182,32 @@ function clearResults(resultsDivId, message = '', type = 'error') {
 // INITIALIZATION
 // ==========================================
 
-/**
- * Initialize the application when DOM is loaded
- */
 document.addEventListener('DOMContentLoaded', () => {
+    console.log('ArcSide™ Application Initializing...');
 
+    // Load settings and projects
+    loadSettings();
+    loadUserProjects();
+    applySettings();
+    initializeCoreEventListeners();
+    initializeAIToolsEventListeners();
+
+    // Initialize navigation
     const navButtons = document.querySelectorAll('.nav-button');
-    const statItems = document.querySelectorAll('.stat-item');
-
-    // Combine all clickable elements into a single array
-    const clickableItems = [...navButtons, ...statItems];
-
-    // This is the core function that handles page switching
-    function activatePage(pageId) {
-        // Remove 'active' class from all pages to hide them
-        document.querySelectorAll('.page').forEach(page => {
-            page.classList.remove('active');
-        });
-        // Add 'active' class to the target page to show it
-        document.getElementById(pageId).classList.add('active');
-
-        // Update the active state of the bottom navigation buttons
-        navButtons.forEach(button => {
-            if (button.dataset.page === pageId) {
-                button.classList.add('active');
-            } else {
-                button.classList.remove('active');
-            }
-        });
-
-        // Scroll to the top of the main content area for a consistent experience
-        document.querySelector('.main-content').scrollTop = 0;
-    }
-
-    // Loop through all our clickable items and add a click event listener
-    clickableItems.forEach(item => {
-        item.addEventListener('click', () => {
-            const pageId = item.dataset.page;
-            if (pageId) {
-                activatePage(pageId);
+    navButtons.forEach(button => {
+        button.addEventListener('click', () => {
+            const tabName = button.dataset.tab;
+            if (tabName) {
+                switchTab(tabName);
             }
         });
     });
 
-    // Set the initial page to 'home' when the app first loads
-    activatePage('home');
+    // Set initial page
+    switchTab('home');
+    console.log('ArcSide™ Ready - Professional Welding & Fabrication Tools');
 });
 
-/**
- * Load settings from localStorage
- */
 function loadSettings() {
     try {
         const savedSettings = localStorage.getItem('arcside_settings');
@@ -302,9 +219,6 @@ function loadSettings() {
     }
 }
 
-/**
- * Save settings to localStorage
- */
 function saveSettings() {
     try {
         localStorage.setItem('arcside_settings', JSON.stringify(appSettings));
@@ -313,9 +227,6 @@ function saveSettings() {
     }
 }
 
-/**
- * Load user projects from localStorage
- */
 function loadUserProjects() {
     try {
         const savedProjects = localStorage.getItem('arcside_user_projects');
@@ -325,34 +236,25 @@ function loadUserProjects() {
     } catch (error) {
         console.warn('Could not load user projects from localStorage:', error);
     }
-    renderUserProjects(); // Render projects after loading
+    renderUserProjects();
 }
 
-/**
- * Save user projects to localStorage
- */
 function saveUserProjects() {
     try {
         localStorage.setItem('arcside_user_projects', JSON.stringify(userSavedProjects));
     } catch (error) {
         console.warn('Could not save user projects to localStorage:', error);
     }
-    renderUserProjects(); // Re-render projects after saving
+    renderUserProjects();
 }
 
-/**
- * Apply loaded settings to the interface
- */
 function applySettings() {
-    // Apply theme
     document.body.classList.remove('theme-light', 'theme-dark');
     document.body.classList.add(`theme-${appSettings.theme}`);
 
-    // Apply font size
     document.body.classList.remove('font-small', 'font-medium', 'font-large');
     document.body.classList.add(`font-${appSettings.fontSize}`);
 
-    // Update form controls
     const themeSelect = document.getElementById('themeSelect');
     const fontSizeSelect = document.getElementById('fontSizeSelect');
     const unitsSelect = document.getElementById('unitsSelect');
@@ -363,7 +265,6 @@ function applySettings() {
     if (unitsSelect) unitsSelect.value = appSettings.units;
     if (precisionSelect) precisionSelect.value = appSettings.precision;
 
-    // Update checkboxes
     const emailNotifications = document.getElementById('emailNotifications');
     const pushNotifications = document.getElementById('pushNotifications');
     const updateNotifications = document.getElementById('updateNotifications');
@@ -373,16 +274,7 @@ function applySettings() {
     if (updateNotifications) updateNotifications.checked = appSettings.notifications.updates;
 }
 
-/**
- * Initialize event listeners for core app settings and features.
- */
 function initializeCoreEventListeners() {
-    // Burger menu listeners
-    document.getElementById('burgerIcon')?.addEventListener('click', openBurgerMenu);
-    document.getElementById('closeBurger')?.addEventListener('click', closeBurgerMenu);
-    document.getElementById('overlay')?.addEventListener('click', closeBurgerMenu);
-
-    // Settings event listeners
     document.getElementById('themeSelect')?.addEventListener('change', function() {
         appSettings.theme = this.value;
         applySettings();
@@ -405,7 +297,6 @@ function initializeCoreEventListeners() {
         saveSettings();
     });
 
-    // Notification checkboxes
     document.getElementById('emailNotifications')?.addEventListener('change', function() {
         appSettings.notifications.email = this.checked;
         saveSettings();
@@ -421,7 +312,6 @@ function initializeCoreEventListeners() {
         saveSettings();
     });
 
-    // Feedback form
     document.querySelector('.feedback-form')?.addEventListener('submit', function(e) {
         e.preventDefault();
         handleFeedbackSubmission();
@@ -432,70 +322,18 @@ function initializeCoreEventListeners() {
 // NAVIGATION FUNCTIONS
 // ==========================================
 
-/**
- * Opens the burger menu.
- */
-function openBurgerMenu() {
-    document.getElementById('burgerMenu').classList.add('active');
-    document.getElementById('overlay').classList.add('active');
-    populateBurgerMenu(); // Populate menu when opened
-}
-
-/**
- * Closes the burger menu.
- */
-function closeBurgerMenu() {
-    document.getElementById('burgerMenu').classList.remove('active');
-    document.getElementById('overlay').classList.remove('active');
-}
-
-/**
- * Dynamically populates the burger menu based on the current main tab.
- */
-function populateBurgerMenu() {
-    const burgerMenuItems = document.getElementById('burgerMenuItems');
-    burgerMenuItems.innerHTML = ''; // Clear existing items
-
-    const menuItems = burgerMenuConfig[currentTab];
-    if (menuItems) {
-        menuItems.forEach(item => {
-            const li = document.createElement('li');
-            const button = document.createElement('button');
-            button.className = 'burger-menu-item-button';
-            button.textContent = item.text;
-            button.onclick = () => {
-                // Execute the action and then close the menu
-                eval(item.action); // Use eval carefully, or refactor actions to direct function calls
-                closeBurgerMenu();
-            };
-            li.appendChild(button);
-            burgerMenuItems.appendChild(li);
-        });
-    }
-}
-
-/**
- * Switch between main tabs/pages
- * @param {string} tabName - The ID of the main tab to switch to (e.g., 'home', 'tools')
- */
 function switchTab(tabName) {
-    // Hide all main pages
     const pages = document.querySelectorAll('.page');
     pages.forEach(page => {
         page.classList.remove('active');
     });
 
-    // Show target main page
     const targetPage = document.getElementById(tabName);
     if (targetPage) {
         targetPage.classList.add('active');
     }
 
-    // Update bottom navigation buttons
     const navButtons = document.querySelectorAll('.nav-button');
-    const statItems = document.querySelectorAll('.stat-item');
-    // Combine all clickable elements into a single array
-    const clickableItems = [...navButtons, ...statItems];
     navButtons.forEach(button => {
         button.classList.remove('active');
         if (button.getAttribute('data-tab') === tabName) {
@@ -503,21 +341,11 @@ function switchTab(tabName) {
         }
     });
 
-    currentTab = tabName; // Update current main tab
-
-    // Show the appropriate landing page or previously active sub-page for the new main tab
+    currentTab = tabName;
     showSubPage(currentTab, currentSubPage[currentTab]);
-
-    // Log for debugging
     console.log(`Switched to main tab: ${tabName}`);
-    closeBurgerMenu(); // Close burger menu on tab switch
 }
 
-/**
- * Shows a specific sub-page within a main page.
- * @param {string} mainPageId - The ID of the main page (e.g., 'tools', 'projects')
- * @param {string} subPageId - The ID of the sub-page to show (e.g., 'toolsLanding', 'calculators')
- */
 function showSubPage(mainPageId, subPageId) {
     const mainPageElement = document.getElementById(mainPageId);
     if (!mainPageElement) {
@@ -525,31 +353,25 @@ function showSubPage(mainPageId, subPageId) {
         return;
     }
 
-    // Hide all sub-pages within the current main page
     const subPages = mainPageElement.querySelectorAll('.sub-page');
     subPages.forEach(subPage => {
         subPage.classList.remove('active');
     });
 
-    // Show the target sub-page
     const targetSubPage = document.getElementById(subPageId);
     if (targetSubPage) {
         targetSubPage.classList.add('active');
-        currentSubPage[mainPageId] = subPageId; // Update the active sub-page
+        currentSubPage[mainPageId] = subPageId;
         console.log(`Switched to sub-page: ${subPageId} within ${mainPageId}`);
-        closeBurgerMenu(); // Close burger menu after sub-page navigation
 
-        // Specific actions for certain sub-pages
         if (subPageId === 'myProjects') {
-            renderUserProjects(); // Refresh user projects list
+            renderUserProjects();
         }
         if (subPageId === 'userStorage') {
-            renderUserStorageFiles(); // Refresh user storage files
+            renderUserStorageFiles();
         }
     } else {
         console.warn(`Sub-page with ID ${subPageId} not found within ${mainPageId}.`);
-        // Fallback: If sub-page not found, show the landing page for the current main tab.
-        // This ensures something is always displayed.
         const landingPageId = mainPageId + 'Landing';
         const landingPage = document.getElementById(landingPageId);
         if (landingPage) {
@@ -559,22 +381,17 @@ function showSubPage(mainPageId, subPageId) {
     }
 }
 
-
 // ==========================================
-// WELDING CALCULATOR FUNCTIONS (Existing)
+// WELDING CALCULATOR FUNCTIONS
 // ==========================================
 
-/**
- * Calculate welding settings based on material type and thickness
- */
 function calculateWeldSettings() {
     const materialType = document.getElementById('materialType').value;
     const thickness = parseFloat(document.getElementById('thickness').value);
     const resultsDiv = document.getElementById('weldResults');
 
-    clearResults('weldResults'); // Clear previous results
+    clearResults('weldResults');
 
-    // Validate inputs
     if (!thickness || thickness <= 0) {
         clearResults('weldResults', 'Please enter a valid thickness greater than 0.');
         return;
@@ -585,21 +402,15 @@ function calculateWeldSettings() {
         return;
     }
 
-    // Get material constants
     const constants = WELDING_CONSTANTS[materialType];
-
-    // Calculate welding parameters
     const amperage = Math.round(constants.amperage * thickness);
     const voltage = Math.round((constants.baseVoltage + (constants.voltage * thickness)) * 10) / 10;
     const travelSpeed = Math.round(constants.travelSpeed * amperage);
     const penetration = Math.round(thickness * constants.penetration * 10) / 10;
+    const wireSpeed = Math.round(amperage * 0.8);
+    const gasFlow = Math.round(thickness * 2 + 15);
+    const heatInput = Math.round((amperage * voltage / travelSpeed) * 10) / 10;
 
-    // Calculate additional parameters
-    const wireSpeed = Math.round(amperage * 0.8); // Approximate wire speed for GMAW
-    const gasFlow = Math.round(thickness * 2 + 15); // CFH for shielding gas
-    const heatInput = Math.round((amperage * voltage / travelSpeed) * 10) / 10; // kJ/mm
-
-    // Display results
     resultsDiv.innerHTML = `
         <h4>Recommended Settings for ${materialType.charAt(0).toUpperCase() + materialType.slice(1)}</h4>
         <div class="settings-output-grid">
@@ -613,7 +424,7 @@ function calculateWeldSettings() {
             <div class="notes-section">
                 <strong>Notes:</strong>
                 <ul>
-                    <li>Use appropriate shielding gas for the material (e.g., Argon for Aluminum, Argon/CO2 mix for Steel).</li>
+                    <li>Use appropriate shielding gas for the material.</li>
                     <li>Ensure proper joint preparation and cleaning.</li>
                     <li>Always perform test welds on scrap material.</li>
                 </ul>
@@ -623,16 +434,13 @@ function calculateWeldSettings() {
     resultsDiv.style.display = 'block';
 }
 
-/**
- * Calculate pipe layout parameters
- */
 function calculatePipeLayout() {
     const outerDiameter = parseFloat(document.getElementById('outerDiameter').value);
     const wallThickness = parseFloat(document.getElementById('wallThickness').value);
     const notchAngle = parseFloat(document.getElementById('notchAngle').value);
     const resultsDiv = document.getElementById('pipeResults');
 
-    clearResults('pipeResults'); // Clear previous results
+    clearResults('pipeResults');
 
     if (!outerDiameter || outerDiameter <= 0 || !wallThickness || wallThickness <= 0 || !notchAngle || notchAngle <= 0) {
         clearResults('pipeResults', 'Please enter valid positive values for all fields.');
@@ -644,23 +452,15 @@ function calculatePipeLayout() {
         return;
     }
 
-    // Calculate pipe parameters
     const innerDiameter = outerDiameter - (2 * wallThickness);
     const circumference = Math.PI * outerDiameter;
     const innerCircumference = Math.PI * innerDiameter;
     const crossSectionalArea = Math.PI * (Math.pow(outerDiameter/2, 2) - Math.pow(innerDiameter/2, 2));
-
-    // Calculate notch parameters
     const notchRadians = (notchAngle * Math.PI) / 180;
     const arcLength = (notchAngle / 360) * circumference;
     const chordLength = 2 * (outerDiameter / 2) * Math.sin(notchRadians / 2);
     const sagittalHeight = (outerDiameter / 2) * (1 - Math.cos(notchRadians / 2));
 
-    // Calculate material removal (approximate for complex geometry)
-    const notchArea = (notchRadians / 2) * Math.pow(outerDiameter/2, 2) - (outerDiameter/2) * Math.cos(notchRadians/2) * (outerDiameter/2) * Math.sin(notchRadians/2);
-    const materialRemoved = notchArea * wallThickness; 
-
-    // Format results with precision
     const precision = appSettings.precision;
     resultsDiv.innerHTML = `
         <h4>Pipe Layout Calculations</h4>
@@ -672,31 +472,21 @@ function calculatePipeLayout() {
             <div><strong>Notch Arc Length:</strong> ${arcLength.toFixed(precision)} mm</div>
             <div><strong>Notch Chord Length:</strong> ${chordLength.toFixed(precision)} mm</div>
             <div><strong>Notch Sagittal Height:</strong> ${sagittalHeight.toFixed(precision)} mm</div>
-            <div class="notes-section">
-                <strong>Notes:</strong>
-                <ul>
-                    <li>These calculations provide basic dimensions. For critical applications, consult detailed engineering drawings.</li>
-                    <li>Material removal is an approximation.</li>
-                </ul>
-            </div>
         </div>
     `;
     resultsDiv.style.display = 'block';
 }
 
-/**
- * Calculate welding project cost
- */
 function calculateWeldingCost() {
     const materialCostPerKg = parseFloat(document.getElementById('materialCost').value);
     const materialWeightKg = parseFloat(document.getElementById('materialWeight').value);
     const laborRatePerHour = parseFloat(document.getElementById('laborRate').value);
     const estimatedHours = parseFloat(document.getElementById('estimatedHours').value);
-    const gasConsumptionCFH = parseFloat(document.getElementById('gasConsumption').value); // CFH
-    const gasCostPerCF = parseFloat(document.getElementById('gasCostPerCF').value); // Cost per cubic foot
+    const gasConsumptionCFH = parseFloat(document.getElementById('gasConsumption').value);
+    const gasCostPerCF = parseFloat(document.getElementById('gasCostPerCF').value);
     const resultsDiv = document.getElementById('costResults');
 
-    clearResults('costResults'); // Clear previous results
+    clearResults('costResults');
 
     if (isNaN(materialCostPerKg) || isNaN(materialWeightKg) || isNaN(laborRatePerHour) || isNaN(estimatedHours) || isNaN(gasConsumptionCFH) || isNaN(gasCostPerCF) ||
         materialCostPerKg < 0 || materialWeightKg < 0 || laborRatePerHour < 0 || estimatedHours < 0 || gasConsumptionCFH < 0 || gasCostPerCF < 0) {
@@ -704,23 +494,17 @@ function calculateWeldingCost() {
         return;
     }
 
-    // Convert CFH to total CF over estimated hours
-    const totalGasCF = (gasConsumptionCFH * estimatedHours); // Assuming CFH is for actual welding time within estimated hours
-
+    const totalGasCF = (gasConsumptionCFH * estimatedHours);
     const materialCost = materialCostPerKg * materialWeightKg;
     const totalLaborCost = laborRatePerHour * estimatedHours;
     const totalGasCost = totalGasCF * gasCostPerCF;
-
-    // Additional cost estimates
-    const consumablesCost = totalLaborCost * 0.15; // Approximate 15% of labor for consumables
-    const equipmentCost = totalLaborCost * 0.05; // Approximate 5% for equipment wear
-    const overheadCost = (totalLaborCost + totalGasCost + consumablesCost + equipmentCost) * 0.20; // 20% overhead
-
+    const consumablesCost = totalLaborCost * 0.15;
+    const equipmentCost = totalLaborCost * 0.05;
+    const overheadCost = (totalLaborCost + totalGasCost + consumablesCost + equipmentCost) * 0.20;
     const subtotal = materialCost + totalLaborCost + totalGasCost + consumablesCost + equipmentCost + overheadCost;
-    const profitMargin = subtotal * 0.15; // 15% profit margin
+    const profitMargin = subtotal * 0.15;
     const totalCost = subtotal + profitMargin;
 
-    // Format currency with precision
     const precision = appSettings.precision;
     const formatCurrency = (value) => `$${value.toFixed(precision)}`;
 
@@ -743,13 +527,9 @@ function calculateWeldingCost() {
 }
 
 // ==========================================
-// UNIT CONVERTER FUNCTIONS (Existing)
+// UNIT CONVERTER FUNCTIONS
 // ==========================================
 
-/**
- * Convert length between mm and inches
- * @param {string} fromUnit - The unit to convert from ('mm' or 'inch')
- */
 function convertLength(fromUnit) {
     const mmInput = document.getElementById('mmInput');
     const inchInput = document.getElementById('inchInput');
@@ -774,10 +554,6 @@ function convertLength(fromUnit) {
     }
 }
 
-/**
- * Convert weight between kg and lbs
- * @param {string} fromUnit - The unit to convert from ('kg' or 'lbs')
- */
 function convertWeight(fromUnit) {
     const kgInput = document.getElementById('kgInput');
     const lbsInput = document.getElementById('lbsInput');
@@ -802,10 +578,6 @@ function convertWeight(fromUnit) {
     }
 }
 
-/**
- * Convert temperature between Celsius and Fahrenheit
- * @param {string} fromUnit - The unit to convert from ('c' or 'f')
- */
 function convertTemperature(fromUnit) {
     const celsiusInput = document.getElementById('celsiusInput');
     const fahrenheitInput = document.getElementById('fahrenheitInput');
@@ -831,60 +603,19 @@ function convertTemperature(fromUnit) {
 }
 
 // ==========================================
-// FEEDBACK FUNCTIONS (Existing)
-// ==========================================
-
-/**
- * Handle feedback form submission
- */
-function handleFeedbackSubmission() {
-    const feedbackMessage = document.getElementById('feedbackMessage').value.trim();
-    const feedbackStatusDiv = document.getElementById('feedbackStatus');
-
-    if (!feedbackMessage) {
-        clearResults('feedbackStatus', 'Please enter your feedback message.');
-        return;
-    }
-
-    // Simulate sending feedback
-    setLoadingState('feedbackStatus', true, 'Sending feedback...');
-    setTimeout(() => {
-        clearResults('feedbackStatus', 'Thank you for your feedback! We\'ve received your message.', 'success');
-        document.getElementById('feedbackMessage').value = ''; // Clear input
-    }, 2000); // Simulate network request delay
-}
-
-// ==========================================
 // AI TOOLS FUNCTIONALITY
 // ==========================================
 
-/**
- * Initialize event listeners for all AI tools.
- */
 function initializeAIToolsEventListeners() {
-    // Weld Defect Analyzer
     document.getElementById('analyzeDefectButton')?.addEventListener('click', handleAnalyzeDefect);
-
-    // WPS Outline Generator
     document.getElementById('generateWPSOutlineButton')?.addEventListener('click', handleGenerateWPSOutline);
-
-    // Weld Assistant
     document.getElementById('generateWeldAssistantResponseButton')?.addEventListener('click', handleWeldAssistantResponse);
-
-    // Terminology Helper
     document.getElementById('explainTerminologyButton')?.addEventListener('click', handleTerminologyExplanation);
-
-    // Material Compatibility Checker
     document.getElementById('checkCompatibilityButton')?.addEventListener('click', handleMaterialCompatibility);
-
-    // Technical Drawing Assistant
     document.getElementById('generateDrawingDescriptionButton')?.addEventListener('click', handleTechnicalDrawingGeneration);
     document.getElementById('imageUpload')?.addEventListener('change', handleImagePreview);
 }
 
-/**
- * Weld Defect Analyzer: Handles analysis of weld defect description.
- */
 async function handleAnalyzeDefect() {
     const defectDescriptionInput = document.getElementById('defectDescription');
     const defectAnalysisResultsDiv = document.getElementById('defectAnalysisResults');
@@ -900,9 +631,9 @@ async function handleAnalyzeDefect() {
     setLoadingState('defectAnalysisResults', true, 'Analyzing defect...');
 
     const prompt = `As a highly experienced welding inspector, analyze the following weld defect: "${defectDescription}". Provide a concise explanation of its most probable causes and actionable solutions to prevent or rectify it. Format as: "Defect: [Name]\nCauses:\n- ...\nSolutions:\n- ..."`;
-    const response = await callGeminiAPI(prompt);
+    const response = await callOpenAIAPI(prompt);
 
-    setLoadingState('defectAnalysisResults', false); // Hide loading
+    setLoadingState('defectAnalysisResults', false);
     defectAnalysisResultsDiv.innerHTML = `
         <div class="ai-response-content">
             <h4>Defect Analysis Results:</h4>
@@ -913,9 +644,6 @@ async function handleAnalyzeDefect() {
     defectAnalysisResultsDiv.style.display = 'block';
 }
 
-/**
- * WPS Outline Generator: Handles generation of WPS outline.
- */
 async function handleGenerateWPSOutline() {
     const wpsMethod = document.getElementById('wpsMethod').value;
     const wpsMaterial = document.getElementById('wpsMaterial').value;
@@ -938,21 +666,9 @@ async function handleGenerateWPSOutline() {
     Joint Type: ${wpsJointType}
     Material Thickness: ${wpsThickness}
 
-    Include sections for:
-    1.  General Information (Company, WPS No., Revision No., Date)
-    2.  Joints (Joint design, Backing, Back Gouging)
-    3.  Base Metals (P-No., Group No., Specification, Thickness Range)
-    4.  Filler Metals (Specification, Classification, F-No., A-No., Size)
-    5.  Position (Welding Position, Progression)
-    6.  Preheat (Preheat Temp., Interpass Temp.)
-    7.  Post Weld Heat Treatment (Temp. Range, Time)
-    8.  Gas (Shielding Gas, Flow Rate, Backing Gas, Flow Rate)
-    9.  Electrical Characteristics (Current Type/Polarity, Amps Range, Volts Range, Wire Feed Speed Range (if applicable), Tungsten Electrode Type/Size (if applicable))
-    10. Technique (Travel Speed, Weave/Stringer, Multi-pass/Single-pass, Cleaning)
-    11. Notes/Remarks (Any special instructions or considerations).
-
-    Format the output clearly with headings and bullet points.`;
-    const response = await callGeminiAPI(prompt);
+    Include sections for: General Information, Joints, Base Metals, Filler Metals, Position, Preheat, Post Weld Heat Treatment, Gas, Electrical Characteristics, Technique, and Notes/Remarks. Format the output clearly with headings and bullet points.`;
+    
+    const response = await callOpenAIAPI(prompt);
 
     setLoadingState('wpsOutlineResults', false);
     wpsOutlineResultsDiv.innerHTML = `
@@ -965,9 +681,6 @@ async function handleGenerateWPSOutline() {
     wpsOutlineResultsDiv.style.display = 'block';
 }
 
-/**
- * Weld Assistant: Provides troubleshooting advice for general welding problems.
- */
 async function handleWeldAssistantResponse() {
     const weldProblemInput = document.getElementById('weldProblemInput');
     const weldAssistantResultsDiv = document.getElementById('weldAssistantResults');
@@ -983,7 +696,7 @@ async function handleWeldAssistantResponse() {
     setLoadingState('weldAssistantResults', true, 'Getting advice...');
 
     const prompt = `As a highly experienced welding expert, provide concise, actionable troubleshooting advice for the following welding problem: "${problemDescription}". Structure your answer with 'Possible Causes:' and 'Solutions:' sections.`;
-    const response = await callGeminiAPI(prompt);
+    const response = await callOpenAIAPI(prompt);
 
     setLoadingState('weldAssistantResults', false);
     weldAssistantResultsDiv.innerHTML = `
@@ -996,9 +709,6 @@ async function handleWeldAssistantResponse() {
     weldAssistantResultsDiv.style.display = 'block';
 }
 
-/**
- * Terminology Helper: Explains welding terms.
- */
 async function handleTerminologyExplanation() {
     const terminologyInput = document.getElementById('terminologyInput');
     const terminologyResultsDiv = document.getElementById('terminologyResults');
@@ -1014,7 +724,7 @@ async function handleTerminologyExplanation() {
     setLoadingState('terminologyResults', true, 'Explaining term...');
 
     const prompt = `Explain the welding term "${term}" concisely and clearly, suitable for both professional and hobbyist welders. Keep it to 2-3 sentences.`;
-    const response = await callGeminiAPI(prompt);
+    const response = await callOpenAIAPI(prompt);
 
     setLoadingState('terminologyResults', false);
     terminologyResultsDiv.innerHTML = `
@@ -1027,9 +737,6 @@ async function handleTerminologyExplanation() {
     terminologyResultsDiv.style.display = 'block';
 }
 
-/**
- * Material Compatibility Checker: Checks weldability between two materials.
- */
 async function handleMaterialCompatibility() {
     const material1Input = document.getElementById('material1');
     const material2Input = document.getElementById('material2');
@@ -1047,7 +754,7 @@ async function handleMaterialCompatibility() {
     setLoadingState('compatibilityResults', true, 'Checking compatibility...');
 
     const prompt = `Assess the weldability compatibility between "${material1}" and "${material2}". Provide a compatibility rating (e.g., Excellent, Good, Fair, Poor) and briefly explain why, including any special considerations or recommended filler materials/processes.`;
-    const response = await callGeminiAPI(prompt);
+    const response = await callOpenAIAPI(prompt);
 
     setLoadingState('compatibilityResults', false);
     compatibilityResultsDiv.innerHTML = `
@@ -1060,14 +767,10 @@ async function handleMaterialCompatibility() {
     compatibilityResultsDiv.style.display = 'block';
 }
 
-
-/**
- * Technical Drawing Assistant: Handles image preview for uploaded images.
- */
 function handleImagePreview(event) {
     const file = event.target.files[0];
     const imagePreviewContainer = document.getElementById('imagePreviewContainer');
-    uploadedBase64Image = null; // Reset previous image
+    uploadedBase64Image = null;
 
     if (file) {
         const reader = new FileReader();
@@ -1083,9 +786,6 @@ function handleImagePreview(event) {
     }
 }
 
-/**
- * Technical Drawing Assistant: Generates textual specifications for technical drawings.
- */
 async function handleTechnicalDrawingGeneration() {
     const drawingDescriptionInput = document.getElementById('drawingDescription');
     const drawingResultsDiv = document.getElementById('drawingResults');
@@ -1105,15 +805,14 @@ async function handleTechnicalDrawingGeneration() {
         prompt += `Generate a detailed textual specification for a technical drawing based on the following product description: "${drawingDescription}".`;
     }
     if (uploadedBase64Image) {
-        // If there's also a description, combine the prompt
         if (drawingDescription) {
-            prompt += ` Also, analyze the provided image of a product and incorporate its visual information into the technical drawing specification.`;
+            prompt += ` Note: Image analysis is not currently available, focusing on text description.`;
         } else {
-            prompt += `Analyze the provided image of a product and generate a detailed textual specification for a technical drawing based on its visual information.`;
+            prompt = `Note: Image analysis is not currently available. Please provide a text description of your product for drawing specification generation.`;
         }
     }
 
-    const response = await callGeminiAPI(prompt, uploadedBase64Image);
+    const response = await callOpenAIAPI(prompt);
 
     setLoadingState('drawingResults', false);
     drawingResultsDiv.innerHTML = `
@@ -1130,9 +829,6 @@ async function handleTechnicalDrawingGeneration() {
 // PROJECTS MANAGEMENT FUNCTIONS
 // ==========================================
 
-/**
- * Handles creation of a new project.
- */
 function createNewProject() {
     const projectName = document.getElementById('newProjectName').value.trim();
     const projectDescription = document.getElementById('projectDescription').value.trim();
@@ -1148,7 +844,7 @@ function createNewProject() {
     }
 
     const newProject = {
-        id: Date.now(), // Unique ID based on timestamp
+        id: Date.now(),
         name: projectName,
         description: projectDescription,
         material: projectMaterial || 'N/A',
@@ -1157,19 +853,15 @@ function createNewProject() {
     };
 
     userSavedProjects.push(newProject);
-    saveUserProjects(); // Save to localStorage and re-render
+    saveUserProjects();
 
     clearResults('newProjectStatus', 'Project "' + projectName + '" created successfully!', 'success');
-    // Clear form
     document.getElementById('newProjectName').value = '';
     document.getElementById('projectDescription').value = '';
     document.getElementById('projectMaterial').value = '';
     document.getElementById('projectProcess').value = '';
 }
 
-/**
- * Renders the list of user's saved projects.
- */
 function renderUserProjects() {
     const userProjectsListDiv = document.getElementById('userProjectsList');
     if (!userProjectsListDiv) return;
@@ -1179,7 +871,7 @@ function renderUserProjects() {
         return;
     }
 
-    userProjectsListDiv.innerHTML = ''; // Clear previous list
+    userProjectsListDiv.innerHTML = '';
     userSavedProjects.forEach(project => {
         const projectCard = document.createElement('div');
         projectCard.className = 'project-card';
@@ -1203,26 +895,17 @@ function renderUserProjects() {
     });
 }
 
-/**
- * Simulate viewing/editing a project.
- * @param {number} projectId - The ID of the project to view.
- */
 function viewProject(projectId) {
     const project = userSavedProjects.find(p => p.id === projectId);
     if (project) {
         alert(`Viewing Project: ${project.name}\nDescription: ${project.description}\n(In a real app, this would open a detailed project editor)`);
-        // In a real application, you'd navigate to a detailed project view/edit page
     }
 }
 
-/**
- * Deletes a project from the user's saved projects.
- * @param {number} projectId - The ID of the project to delete.
- */
 function deleteProject(projectId) {
     if (confirm('Are you sure you want to delete this project? This action cannot be undone.')) {
         userSavedProjects = userSavedProjects.filter(p => p.id !== projectId);
-        saveUserProjects(); // Save updated list and re-render
+        saveUserProjects();
         alert('Project deleted successfully.');
     }
 }
@@ -1231,36 +914,35 @@ function deleteProject(projectId) {
 // ACCOUNT AND STORAGE FUNCTIONS
 // ==========================================
 
-/**
- * Simulate user logout.
- */
+function handleFeedbackSubmission() {
+    const feedbackMessage = document.getElementById('feedbackMessage').value.trim();
+    
+    if (!feedbackMessage) {
+        clearResults('feedbackStatus', 'Please enter your feedback message.');
+        return;
+    }
+
+    setLoadingState('feedbackStatus', true, 'Sending feedback...');
+    setTimeout(() => {
+        clearResults('feedbackStatus', 'Thank you for your feedback! We\'ve received your message.', 'success');
+        document.getElementById('feedbackMessage').value = '';
+    }, 2000);
+}
+
 function handleLogout() {
     if (confirm('Are you sure you want to log out?')) {
         alert('You have been logged out.');
-        // In a real app, clear session/token, redirect to login page
-        // For this demo, we just alert
     }
 }
 
-/**
- * Simulate printing files.
- */
 function handlePrintFiles() {
     alert('Simulating printing all saved files. (In a real app, this would open a print dialog/PDF generation).');
-    // In a real app: iterate through saved files, generate printable view or PDF
 }
 
-/**
- * Simulate exporting files.
- */
 function handleExportFiles() {
     alert('Simulating exporting all saved files. (In a real app, this would allow downloading a ZIP or specific file types).');
-    // In a real app: package files for download
 }
 
-/**
- * Renders the list of files in user storage (currently, just user projects).
- */
 function renderUserStorageFiles() {
     const fileListDiv = document.getElementById('fileList');
     if (!fileListDiv) return;
@@ -1283,15 +965,13 @@ function renderUserStorageFiles() {
     });
 }
 
-
-/**
- * Simulate clearing all user storage.
- */
 function handleClearStorage() {
     if (confirm('Are you sure you want to clear ALL your saved projects and files? This cannot be undone!')) {
         userSavedProjects = [];
-        saveUserProjects(); // Clear from localStorage and re-render
+        saveUserProjects();
         clearResults('fileList', 'All files cleared from storage.', 'success');
-        renderUserStorageFiles(); // Update display
+        renderUserStorageFiles();
     }
 }
+
+console.log('ArcSide™ JavaScript loaded successfully');
