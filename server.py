@@ -7,9 +7,8 @@ Python Flask server with OpenAI integration for AI-powered welding features
 import os
 import json
 import sys
-from pathlib import Path
 from http.server import HTTPServer, SimpleHTTPRequestHandler
-from urllib.parse import parse_qs, urlparse
+from urllib.parse import urlparse
 from openai import OpenAI
 
 # Initialize OpenAI client with API key from environment
@@ -46,7 +45,9 @@ class ArcSideAPIHandler(SimpleHTTPRequestHandler):
                 old_send_header(header, value)
                 if header.lower() == 'content-type':
                     old_send_header('Access-Control-Allow-Origin', '*')
-            self.send_header = send_header_with_cors
+            self.send_header = send_header
+            super().do_GET()
+            return
             
         super().do_GET()
     

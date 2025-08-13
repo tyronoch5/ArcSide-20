@@ -18,12 +18,10 @@ args = "ArcSide Server"
 [[workflows.workflow]]
 name = "ArcSide Server"
 author = "agent"
-mode = "sequential"
+mode = "parallel"
 
 [[workflows.workflow.tasks]]
-task = "shell.exec"
-args = "python3 server.py"
-waitForPort = 5000
+task = "packager.installForAll"
 
 [[ports]]
 localPort = 5000

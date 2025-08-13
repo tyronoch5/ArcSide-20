@@ -3,9 +3,8 @@
  * Handles OpenAI integration for AI-powered features
  */
 
-const http = require('http');
-const url = require('url');
-const querystring = require('querystring');
+import { createServer } from 'http';
+import { parse } from 'url';
 
 // OpenAI API integration
 async function makeOpenAIRequest(prompt, systemMessage = '') {
@@ -52,7 +51,7 @@ async function makeOpenAIRequest(prompt, systemMessage = '') {
 }
 
 // Simple HTTP server to handle API requests
-const server = http.createServer(async (req, res) => {
+const server = createServer(async (req, res) => {
     // Set CORS headers
     res.setHeader('Access-Control-Allow-Origin', '*');
     res.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
@@ -64,7 +63,7 @@ const server = http.createServer(async (req, res) => {
         return;
     }
 
-    const parsedUrl = url.parse(req.url, true);
+    const parsedUrl = parse(req.url, true);
     
     if (req.method === 'POST' && parsedUrl.pathname === '/api/openai') {
         let body = '';
