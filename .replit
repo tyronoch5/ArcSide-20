@@ -35,4 +35,5 @@ externalPort = 80
 [rules.formatter.fileExtensions]
 
 [rules.formatter.fileExtensions.".js"]
-id = "module:nodejs-20/languageServer:typescript-language-server"
+id = "module:nodejs-20/languageServer:typescript-language-serverThis likely refers to a specific component within a larger software system. It suggests a module related to a programming language, specifically TypeScript. The "nodejs-20" part probably indicates the environment or version it's designed to work with. This particular module functions as a language server, providing features like code completion and error checking.
+How do I fix it?"
